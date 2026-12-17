@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DTF Libre
 // @namespace    https://dtf.ru/
-// @version      0.0.104
+// @version      0.0.105
 // @description  Customize feed, improve image loading, add topic search, comment controls, themes, and more.
 // @match        https://dtf.ru/*
 // @match        https://*.dtf.ru/*
@@ -1077,6 +1077,8 @@
     @media (max-width: 924px) { .layout:has(.view) { --layout-max-width: 100vw !important; } }
     html.dtf-vm-stretch-right .layout:has(.view) { --layout-right-aside-width: 0px !important; }
     html.dtf-vm-stretch-right .layout:has(.entry) { --layout-max-content-width: var(--dtf-feed-width) !important; --layout-max-width: var(--dtf-layout-width) !important; --layout-right-aside-width: 0px !important; }
+    html[data-dtf-vm-feed-post-gap="8"] .feed-page .content-list { --layout-feed-gap-y: 8px; }
+    html[data-dtf-vm-feed-post-gap="24"] .feed-page .content-list { --layout-feed-gap-y: 24px; }
     /* Transparent scrollbar preserves native gutter, layout, and scrolling. */
     html.dtf-vm-feed-pending:has(.feed-page) { scrollbar-color: transparent transparent !important; }
     html.dtf-vm-feed-pending:has(.feed-page)::-webkit-scrollbar-thumb, html.dtf-vm-feed-pending:has(.feed-page)::-webkit-scrollbar-track { background: transparent !important; }
@@ -1329,6 +1331,10 @@
     set("personalizationEnabled", true);
     applyPersonalization();
   };
+  const feedPostGap = () => {
+    const value = get("feedPostGap", "");
+    return value === "8" || value === "24" ? value : "";
+  };
   const attachStyles = () => {
     if (!document.head) return false;
     if (style.parentElement !== document.head) document.head.append(style);
@@ -1344,6 +1350,7 @@
     if (!root) return;
     syncInitialFeedGate();
     applySidebarClasses(root);
+    root.dataset.dtfVmFeedPostGap = feedPostGap();
     root.classList.toggle("dtf-vm-stretch-right", stretchRightActive());
     attachStyles();
     const { feed, layout } = feedMetrics(
@@ -2998,6 +3005,16 @@
       columns[1].replaceChildren(sections[3], sections[4], sections[5]);
       columns[2].replaceChildren(sections[8], sections[6], sections[7]);
       columns[3].remove();
+      overlay.querySelector("[name=width]").closest("label").insertAdjacentHTML(
+        "afterend",
+        `<label>Отступы между постами <select name="feedPostGap"><option value="">Как на DTF</option><option value="8">8 px</option><option value="24">24 px</option></select></label>`,
+      );
+      const gapSelect = overlay.querySelector("[name=feedPostGap]");
+      gapSelect.value = feedPostGap();
+      gapSelect.onchange = () => {
+        set("feedPostGap", gapSelect.value);
+        document.documentElement.dataset.dtfVmFeedPostGap = gapSelect.value;
+      };
       const sectionIcons = {
         "Лента и изображения":
           '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>',

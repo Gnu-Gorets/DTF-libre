@@ -11,6 +11,19 @@ const script = fs.readFileSync(
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dtf-chromium-"));
 const html = path.join(dir, "test.html");
 const fixture = `<!doctype html><meta charset="utf-8"><body><div class="layout"></div><a href="/settings/pro">Подписка Pro</a><div class="content" id="hashtag-keep">#games</div><div class="content" id="hashtag-other">#other</div><div class="content" id="hashtag-exclude">#games #ads</div><div class="content" id="hashtag-untagged">untagged</div><div class="content" id="hashtag-linked-news">Новость из игры <a href="https://dtf.ru/tag/новости">Новости</a></div><div class="content" id="hashtag-api-news">Карточка из ленты <a href="https://dtf.ru/games/5346137-esoteric-ebb">Пост</a></div><aside class="random-nav"><section class="random-group" id="games-section"><button aria-controls="games-links"><span>Игры</span></button><div id="games-links"><a href="/quiz">Викторина</a><a href="/terminal">Терминал</a></div></section><section class="random-group" id="footer-section"><button aria-controls="footer-links"><span>DTF</span></button><div id="footer-links"><a href="/about">О проекте</a><a href="/rules">Правила</a><a href="/ads">Реклама</a><a href="/design">Оформление</a></div></section><section class="random-group"><button class="random-heading" aria-controls="topic-links"><span>Темы</span></button><div class="random-links" id="topic-links"><a class="random-link" href="https://dtf.ru/games"><span>Игры</span></a><a class="random-link" href="https://dtf.ru/cinema"><span>Кино</span></a><a class="random-link" href="https://dtf.ru/iron"><span>Железо</span></a><a class="random-link" href="https://dtf.ru/capycomic"><span>CapyComic</span></a><a class="random-link" href="https://edu.vc.ru" target="_blank"><div><span>Обучение <svg></svg></span></div></a></div></section><section class="random-group"><button class="random-heading" data-section="services"><span>Сервисы</span></button><div class="random-links"><a class="random-link" href="/service">Сервис</a></div></section><section class="random-group" id="services-current"><button aria-controls="services-links"><span>Сервисы</span></button><div id="services-links"><a href="https://edu.vc.ru">Обучение</a><a href="/store">Маркет</a></div></section></aside><script>
+document.body.insertAdjacentHTML('beforeend', \`
+  <style>
+    :root { --layout-feed-gap-y: 1px; }
+    .content-list { display: grid; gap: var(--layout-feed-gap-y); }
+    .content-list__item { height: 30px; }
+    .content-list__trigger:not(:first-child) { margin-top: calc(-1 * var(--layout-feed-gap-y)); }
+  </style>
+  <main class="feed-page"><div id="feed-gap-list" class="content-list">
+    <div class="content content-list__item"></div><div class="content content-list__item"></div>
+    <div class="content-list__trigger"><div class="content-list__loader" style="display:none"></div></div>
+  </div></main>
+  <div id="outside-feed" class="content-list"><div class="content-list__item"></div><div class="content-list__item"></div></div>
+\`);
 const values = new Map([['smallFixes', false], ['hashtagModes', {games:'include', ads:'exclude', новости:'exclude'}], ['hiddenTopics', [{path:'/stored-topic',name:'Saved topic'}]], ['topicCatalogCache', [{url:'https://dtf.ru/games',name:'Игры'}, {url:'https://dtf.ru/cinema',name:'Кино'}, {url:'https://dtf.ru/iron',name:'Железо'}]], ['subscribedTopics', [{href:'/games',name:'Игры'}, {href:'/hardware',name:'Железо'}, {href:'/journey',name:'Путешествия'}]]]);
 window.GM_getValue = (key, fallback) => values.has(key) ? values.get(key) : fallback;
 window.GM_setValue = (key, value) => values.set(key, value);
@@ -43,6 +56,26 @@ setTimeout(async () => {
   };
   if (document.querySelector('.dtf-vm-topic-search')) return fail('enabled by default');
   window.menuCommand();
+  const gapList = document.querySelector('#feed-gap-list');
+  const outsideFeed = document.querySelector('#outside-feed');
+  const measureGap = (before, after) => after.getBoundingClientRect().top - before.getBoundingClientRect().bottom;
+  const gapSelect = () => document.querySelector('[name=feedPostGap]');
+  if (gapSelect()?.value !== '' || measureGap(...gapList.children) !== 1) return fail('native feed gap by default');
+  for (const [value, pixels] of [['8', 8], ['24', 24], ['', 1]]) {
+    gapSelect().value = value;
+    gapSelect().dispatchEvent(new Event('change', {bubbles:true}));
+    if (measureGap(...gapList.children) !== pixels || values.get('feedPostGap') !== value) return fail('apply and save feed gap: ' + pixels);
+    if (measureGap(...outsideFeed.children) !== 1) return fail('changed spacing outside feed');
+    const triggerOffset = measureGap(gapList.lastElementChild.previousElementSibling, gapList.lastElementChild);
+    const loaderDisplay = getComputedStyle(gapList.querySelector('.content-list__loader')).display;
+    if (triggerOffset !== 0 || loaderDisplay !== 'none') return fail('loader offset/display: ' + triggerOffset + '/' + loaderDisplay);
+    if (value !== '24') continue;
+    gapList.lastElementChild.before(gapList.firstElementChild.cloneNode());
+    if (measureGap(gapList.children[1], gapList.children[2]) !== 24) return fail('feed gap on new card');
+    document.querySelector('.dtf-vm-close').click();
+    window.menuCommand();
+    if (gapSelect()?.value !== '24') return fail('saved feed gap when reopening settings');
+  }
   const hashtagSection = [...document.querySelectorAll('.dtf-vm-section')].find(section => section.querySelector('h3')?.textContent.trim() === 'Хэштеги');
   if (!hashtagSection?.querySelector('.dtf-vm-manage-hashtags') || document.querySelectorAll('.dtf-vm-manage-hashtags').length !== 1) return fail('dedicated hashtag settings category');
   if (document.querySelector('#hashtag-keep').classList.contains('dtf-vm-hashtag-hidden') || !document.querySelector('#hashtag-other').classList.contains('dtf-vm-hashtag-hidden') || !document.querySelector('#hashtag-exclude').classList.contains('dtf-vm-hashtag-hidden') || document.querySelector('#hashtag-untagged').classList.contains('dtf-vm-hashtag-hidden') || !document.querySelector('#hashtag-linked-news').classList.contains('dtf-vm-hashtag-hidden')) return fail('per-tag filtering, linked hashtag, or untagged card behavior');
@@ -239,7 +272,7 @@ try {
     `Chromium fixture result: ${result.stdout.match(/data-result="([^"]+)/)?.[1] || "missing"}\n${result.stderr.slice(-500)}`,
   );
   console.log(
-    "OK: topic search, visibility manager, and Live reconnect lifecycle in clean Chromium profile",
+    "OK: feed spacing, topic search, visibility manager, and Live reconnect lifecycle in clean Chromium profile",
   );
 } finally {
   fs.rmSync(dir, { recursive: true, force: true });

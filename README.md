@@ -6,6 +6,10 @@ Userscript for DTF feed layout and image loading.
 
 Install [`dtf.user.js`](dtf.user.js) through Violentmonkey or Tampermonkey. Open `https://dtf.ru/`, then select `Настройки` in userscript manager menu of this JS script. Replace existing installation rather than running multiple copies. Personalization settings include six theme colors, optional HTTPS background image URL, and theme-code import/export; Violentmonkey stores settings separately from script updates.
 
+## Feed spacing
+
+Use **Отступы между постами** under **Лента и изображения** to select DTF default spacing, 8 px, or 24 px. Changes apply immediately and persist across reloads.
+
 ## Initial feed loading
 
 On F5/ctrl+F5, page is hidden until browser fires `load`, with 10-second fallback. Native skeletons, header controls, and arriving cards remain visible during normal loading. Userscript does not hold cards until complete batch arrives. Styles and layout still depend on native DTF CSS loading.
