@@ -3,7 +3,12 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 
 const source = fs.readFileSync("dtf.user.js", "utf8");
+assert.ok(
+  source.indexOf('name="hideVideos"') > source.indexOf('name="hideMy"'),
+  "video checkbox follows My Feed checkbox",
+);
 for (const [option, path] of Object.entries({
+  hideVideos: "/clips",
   hidePopular: "/popular",
   hideNew: "/new",
   hideMy: "/my",
