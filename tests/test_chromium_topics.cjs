@@ -24,16 +24,17 @@ document.body.insertAdjacentHTML('beforeend', \`
   </div></main>
   <div id="outside-feed" class="content-list"><div class="content-list__item"></div><div class="content-list__item"></div></div>
 \`);
-const values = new Map([['smallFixes', false], ['hashtagModes', {games:'include', ads:'exclude', новости:'exclude'}], ['hiddenTopics', [{path:'/stored-topic',name:'Saved topic'}]], ['topicCatalogCache', [{url:'https://dtf.ru/games',name:'Игры'}, {url:'https://dtf.ru/cinema',name:'Кино'}, {url:'https://dtf.ru/iron',name:'Железо'}]], ['subscribedTopics', [{href:'/games',name:'Игры'}, {href:'/hardware',name:'Железо'}, {href:'/journey',name:'Путешествия'}]]]);
+const values = new Map([['smallFixes', false], ['hashtagModes', {games:'include', ads:'exclude', новости:'exclude'}], ['hiddenTopics', [{path:'/stored-topic',name:'Saved topic'}]], ['subscribedTopics', [{href:'/games',name:'Игры'}, {href:'/hardware',name:'Железо'}, {href:'/journey',name:'Путешествия'}]]]);
 window.GM_getValue = (key, fallback) => values.has(key) ? values.get(key) : fallback;
 window.GM_setValue = (key, value) => values.set(key, value);
 window.GM_addValueChangeListener = () => 1;
 window.GM_removeValueChangeListener = () => {};
 window.GM_registerMenuCommand = (label, callback) => { window.menuCommand = callback; };
 window.hashtagRequests = [];
+const topicRequests = [];
 window.GM_xmlhttpRequest = options => {
   const request = { ...options, aborted: false };
-  window.hashtagRequests.push(request);
+  (new URL(options.url).pathname.endsWith('/search/subsites') ? topicRequests : window.hashtagRequests).push(request);
   return { abort: () => { request.aborted = true; } };
 };
 window.sockets = [];
@@ -104,6 +105,16 @@ setTimeout(async () => {
   const manageTopicsButton = document.querySelector('.dtf-vm-manage-hidden-topics');
   if (!manageTopicsButton) return fail('missing topic manager setting');
   manageTopicsButton.click();
+  const topicPage = (items, lastId, lastSortingValue) => ({
+    status: 200,
+    responseText: JSON.stringify({result:{items:items.map(([id, path, name]) => ({data:{id, url:'https://dtf.ru/' + path, name}})), lastId, lastSortingValue}}),
+  });
+  if (topicRequests.length !== 1) return fail('request first topics page');
+  topicRequests[0].onload(topicPage([[1, 'games', 'Игры'], [2, 'cinema', 'Кино']], 2, '0'));
+  if (topicRequests.length !== 2 || new URL(topicRequests[1].url).search !== '?q=&type=2&lastId=2&lastSortingValue=0') return fail('use topics cursor');
+  topicRequests[1].onload(topicPage([[3, 'iron', 'Железо']], null, null));
+  if (topicRequests.length !== 2) return fail('request after terminal topics page');
+  if (values.get('topicCatalogCache')?.map(topic => topic.name).join(',') !== 'Игры,Кино,Железо') return fail('cache all topics including terminal page');
   let manager = document.querySelector('.dtf-vm-topic-manager-overlay');
   let managerSearch = manager.querySelector('.dtf-vm-topic-manager-search');
   if (!managerSearch) return fail('missing topic search in manager');

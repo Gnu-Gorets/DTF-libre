@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DTF Libre
 // @namespace    https://dtf.ru/
-// @version      0.0.105
+// @version      0.0.106
 // @description  Customize feed, improve image loading, add topic search, comment controls, themes, and more.
 // @match        https://dtf.ru/*
 // @match        https://*.dtf.ru/*
@@ -2708,10 +2708,17 @@
                 const data = item.data;
                 if (data?.id && data.url) all.set(data.id, data);
               }
-              const cursor = `${result.lastId}:${result.lastSortingValue}`;
-              if (result.items.length && page < 20 && !cursors.has(cursor)) {
+              const { lastId, lastSortingValue } = result;
+              const cursor = `${lastId}:${lastSortingValue}`;
+              if (
+                result.items.length &&
+                lastId != null &&
+                lastSortingValue != null &&
+                page < 20 &&
+                !cursors.has(cursor)
+              ) {
                 cursors.add(cursor);
-                requestPage(result.lastId, result.lastSortingValue, page + 1);
+                requestPage(lastId, lastSortingValue, page + 1);
               } else finish();
             } catch (error) {
               fail(error);
