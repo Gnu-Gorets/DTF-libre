@@ -17,7 +17,7 @@ def fetch_topics():
             if data.get("id") and data.get("url"):
                 topics[data["id"]] = data
         cursor = result.get("lastId"), result.get("lastSortingValue")
-        if not result.get("items") or cursor in seen:
+        if not result.get("items") or None in cursor or cursor in seen:
             return topics
         seen.add(cursor)
     raise AssertionError("Pagination did not terminate")
