@@ -10,6 +10,10 @@ Install [`dtf.user.js`](dtf.user.js) through Violentmonkey or Tampermonkey. Open
 
 Use **Отступы между постами** under **Лента и изображения** to select DTF default spacing, 8 px, or 24 px. Changes apply immediately and persist across reloads.
 
+## Feed filters
+
+Open **Фильтр по словам** under **Хэштеги** to add or remove words and phrases. Matching ignores letter case and hides feed cards containing each term as a whole word or phrase, not as part of a larger word. Remove all entries to disable this filter.
+
 ## Initial feed loading
 
 On F5/ctrl+F5, page is hidden until browser fires `load`, with 10-second fallback. Native skeletons, header controls, and arriving cards remain visible during normal loading. Userscript does not hold cards until complete batch arrives. Styles and layout still depend on native DTF CSS loading.

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DTF Libre
 // @namespace    https://dtf.ru/
-// @version      0.0.106
+// @version      0.0.107
 // @description  Customize feed, improve image loading, add topic search, comment controls, themes, and more.
 // @match        https://dtf.ru/*
 // @match        https://*.dtf.ru/*
@@ -22,6 +22,22 @@
 
   const get = (key, fallback) => GM_getValue(key, fallback);
   const set = (key, value) => GM_setValue(key, value);
+  const feedKeywords = () => {
+    const value = get("feedKeywords", "");
+    return [
+      ...new Set(
+        (typeof value === "string" ? value : "")
+          .split("\n")
+          .map((keyword) => keyword.trim().toLowerCase())
+          .filter(Boolean),
+      ),
+    ];
+  };
+  const keywordPattern = (keyword) =>
+    new RegExp(
+      `(^|[^\\p{L}\\p{N}\\p{M}\\p{Pc}])${keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}\\p{N}\\p{M}\\p{Pc}])`,
+      "iu",
+    );
   const hashtagModes = () => {
     const modes = get("hashtagModes", {});
     return modes && typeof modes === "object" && !Array.isArray(modes)
@@ -75,7 +91,10 @@
     }
     if (updated) syncHashtagCards();
   };
-  const syncHashtagCard = (card) => {
+  const syncHashtagCard = (
+    card,
+    keywords = feedKeywords().map(keywordPattern),
+  ) => {
     if (!card.isConnected || card.closest(".entry")) return;
     const modes = hashtagModes();
     const include = Object.keys(modes).filter(
@@ -86,6 +105,10 @@
     );
     const tags = hashtagsIn(card);
     card.classList.toggle(
+      "dtf-vm-keyword-hidden",
+      keywords.some((pattern) => pattern.test(card.textContent)),
+    );
+    card.classList.toggle(
       "dtf-vm-hashtag-hidden",
       (include.length > 0 &&
         tags.size > 0 &&
@@ -93,8 +116,12 @@
         exclude.some((tag) => tags.has(tag)),
     );
   };
-  const syncHashtagCards = () =>
-    document.querySelectorAll(".content").forEach(syncHashtagCard);
+  const syncHashtagCards = () => {
+    const keywords = feedKeywords().map(keywordPattern);
+    document
+      .querySelectorAll(".content")
+      .forEach((card) => syncHashtagCard(card, keywords));
+  };
   const page = unsafeWindow;
   const waitForDtfStyles = () => {
     if (page.performance.getEntriesByType("navigation")[0]?.type !== "reload")
@@ -1100,7 +1127,7 @@
     html.dtf-vm-disable-spoiler-blur .spoiler { display: none !important; }
     .dtf-vm-centered .content__blocks img, .dtf-vm-centered .content__blocks video { display: block; max-width: 100%; height: auto; margin: 0 auto; }
     .dtf-vm-centered .andropov-video-player:fullscreen video, .dtf-vm-centered .andropov-video-player:-moz-full-screen video { height: 100% !important; }
-    .dtf-vm-hashtag-hidden, .dtf-vm-feed-post-hidden { display: none !important; }
+    .dtf-vm-hashtag-hidden, .dtf-vm-keyword-hidden, .dtf-vm-feed-post-hidden { display: none !important; }
     .dtf-vm-minimized-post .content__blocks, .dtf-vm-minimized-post .content__read-more, .dtf-vm-minimized-post .content-comment { display: none !important; }
     .dtf-vm-minimized-post .content-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .dtf-vm-viewed-button { display: flex; align-items: center; order: -1; padding: 0; color: var(--theme-color-text-primary); background: var(--theme-color-button-minimal); border: 0; border-radius: 10px; cursor: pointer; }
@@ -1162,21 +1189,24 @@
     html.dtf-vm-back-to-top .scroll-prev-button, html.dtf-vm-back-to-top .scroll-to-top { display: none !important; }
     .sidebar, .sidebar *, .layout__left-aside, .layout__left-aside * { scrollbar-width: none; }
     .sidebar::-webkit-scrollbar, .sidebar *::-webkit-scrollbar, .layout__left-aside::-webkit-scrollbar, .layout__left-aside *::-webkit-scrollbar { display: none; }
-    .dtf-vm-topic-search, .dtf-vm-topic-manager-search { box-sizing: border-box; width: 100%; margin: 4px 0 8px; padding: 7px 10px; color: inherit; background: var(--theme-color-background-content); border: 1px solid var(--theme-color-text-secondary); border-radius: 6px; font: inherit; }
+    .dtf-vm-topic-search, .dtf-vm-topic-manager-search, .dtf-vm-keyword-input { box-sizing: border-box; width: 100%; margin: 4px 0 8px; padding: 7px 10px; color: inherit; background: var(--theme-color-background-content); border: 1px solid var(--theme-color-text-secondary); border-radius: 6px; font: inherit; }
     .dtf-vm-topic-search-hidden, .dtf-vm-topic-hidden { display: none !important; }
     .dtf-vm-topic-extras { display: flex; flex-direction: column; row-gap: 4px; }
     .dtf-vm-topic-manager-list { max-height: min(65vh, 700px); overflow: auto; }
     .dtf-vm-topic-manager-list label { display: flex; align-items: center; gap: 8px; }
     .dtf-vm-topic-manager-list input { flex: 0 0 auto; }
     .dtf-vm-hashtag-status { margin: 0 0 6px; color: var(--theme-color-text-secondary); font-size: 12px; }
-    .dtf-vm-hashtag-manager-list { max-height: min(65vh, 700px); overflow: auto; }
+    .dtf-vm-hashtag-manager-list, .dtf-vm-keyword-manager-list { max-height: min(65vh, 700px); overflow: auto; }
+    .dtf-vm-keyword-manager-list { padding: 0; list-style: none; }
+    .dtf-vm-keyword-manager-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 8px; border-radius: 6px; }
+    .dtf-vm-keyword-manager-list li:hover { background: var(--theme-color-button-subtle); }
     .dtf-vm-hashtag-manager-list label { display: flex; align-items: center; gap: 8px; margin: 2px 0; padding: 5px 8px; border-radius: 6px; }
     .dtf-vm-hashtag-manager-list label:hover { background: var(--theme-color-button-subtle); }
     .dtf-vm-hashtag-manager-list select { flex: 0 0 auto; margin-left: auto; padding: 5px 8px; color: var(--theme-color-text-primary); background: var(--theme-color-background-content); border: 1px solid var(--theme-color-text-secondary); border-radius: 6px; font: inherit; }
     .dtf-vm-hashtag-manager-list select:focus-visible { outline: 2px solid #1685ff; outline-offset: 2px; }
-    .dtf-vm-manage-hashtags { display: block; width: 100%; margin: 4px 0 0; padding: 4px 6px; color: var(--theme-color-text-primary); background: transparent; border: 0; border-radius: 5px; font: inherit; text-align: left; cursor: pointer; }
-    .dtf-vm-manage-hashtags:hover { background: var(--theme-color-button-subtle); }
-    .dtf-vm-manage-hashtags:focus-visible { outline: 2px solid #1685ff; outline-offset: 1px; }
+    .dtf-vm-manage-hashtags, .dtf-vm-manage-keywords { display: block; width: 100%; margin: 4px 0 0; padding: 4px 6px; color: var(--theme-color-text-primary); background: transparent; border: 0; border-radius: 5px; font: inherit; text-align: left; cursor: pointer; }
+    .dtf-vm-manage-hashtags:hover, .dtf-vm-manage-keywords:hover { background: var(--theme-color-button-subtle); }
+    .dtf-vm-manage-hashtags:focus-visible, .dtf-vm-manage-keywords:focus-visible { outline: 2px solid #1685ff; outline-offset: 1px; }
     .dtf-vm-manage-hashtags .dtf-vm-hint { margin-left: 0; }
     .dtf-vm-topic-extras > a { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 8px; color: inherit; text-decoration: none; }
     .dtf-vm-topic-extras > a img { flex: 0 0 32px; width: 32px; height: 32px; object-fit: cover; border-radius: 50%; }
@@ -3002,6 +3032,12 @@
       const overlay = document.createElement("div");
       overlay.className = "dtf-vm-overlay";
       overlay.innerHTML = `<section class="dtf-vm-dialog" role="dialog" aria-modal="true" aria-labelledby="dtf-vm-title"><button class="dtf-vm-close" aria-label="Закрыть">×</button><h2 id="dtf-vm-title">Настройки</h2><div class="dtf-vm-settings-grid"><div class="dtf-vm-settings-column"><div class="dtf-vm-section"><h3>Лента и изображения</h3><label>Ширина ленты: <output>${width}%</output><input name="width" type="range" min="50" max="100" step="5" value="${width}"><small class="dtf-vm-hint">Работает при ширине окна от 925 px.</small></label><label><input name="centered" type="checkbox" ${get("centered", false) ? "checked" : ""}> Центрировать изображения</label><label><input name="classicGallery" type="checkbox" ${get("classicGallery", false) ? "checked" : ""}> Классическая галерея<small class="dtf-vm-hint">Показывает галерею сеткой.</small></label><label class="dtf-vm-subsetting">Изображений до 4–8: <output>${galleryPreviewCount}</output><input name="galleryPreviewCount" type="range" min="4" max="8" step="1" value="${galleryPreviewCount}"></label><label><input name="disableSpoilerBlur" type="checkbox" ${get("disableSpoilerBlur", false) ? "checked" : ""}> Отключить размытие спойлеров</label><label><input name="quality" type="checkbox" ${get("quality", false) ? "checked" : ""}> Повысить качество</label><label><input name="pauseVideosOnScroll" type="checkbox" ${get("pauseVideosOnScroll", false) ? "checked" : ""}> Пауза при скролле<small class="dtf-vm-hint">Ставит видео на паузу, когда оно выходит из области видимости.</small></label><label><input name="pauseVideosByDefault" type="checkbox" ${get("pauseVideosByDefault", false) ? "checked" : ""}> Пауза по умолчанию<small class="dtf-vm-hint">Ставит новые видео на паузу, чтобы они не запускались сами.</small></label><label class="dtf-vm-dependent"><input name="stretchRight" type="checkbox" ${get("stretchRight", false) ? "checked" : ""}> Растянуть вправо<small class="dtf-vm-hint">Использовать место скрытой правой панели.</small></label><label><input name="feedExtraPosts" type="checkbox" ${get("feedExtraPosts", false) ? "checked" : ""}> Дополнительно загружать посты<small class="dtf-vm-hint">Автоматически подгружает посты при открытии ленты.</small></label><label class="dtf-vm-subsetting">Количество постов: <output>${Math.max(1, Math.min(Number(get("feedPostMultiplier", 2)) || 2, 3))}×</output><input name="feedPostMultiplier" type="range" min="1" max="3" step="0.5" value="${Math.max(1, Math.min(Number(get("feedPostMultiplier", 2)) || 2, 3))}"></label><label><input name="hideViewedPosts" type="checkbox" ${get("hideViewedPosts", false) ? "checked" : ""}> Скрывать просмотренное<small class="dtf-vm-hint">Автоматически сворачивать просмотренные посты.</small></label><label class="dtf-vm-subsetting"><input name="showHideButton" type="checkbox" ${get("showHideButton", false) ? "checked" : ""}> Кнопки управления<small class="dtf-vm-hint">Добавить кнопки показать/скрыть на посты.</small></label></div></div><div class="dtf-vm-settings-column"><div class="dtf-vm-section"><h3>Хэштеги</h3><button class="dtf-vm-manage-hashtags" type="button">Фильтр хэштегов<small class="dtf-vm-hint">Посты без хэштегов остаются в ленте.</small></button></div><div class="dtf-vm-section"><h3>Шапка</h3><label><input name="headerWidth" type="checkbox" ${get("headerWidth", false) ? "checked" : ""}> Подогнать шапку под ширину ленты</label><label><input name="plainHeaderSearch" type="checkbox" ${get("plainHeaderSearch", false) ? "checked" : ""}> Лупа без звёздочки</label><label><input name="hideDonationsMenu" type="checkbox" ${get("hideDonationsMenu", false) ? "checked" : ""}> Скрыть «Донаты» в меню профиля</label><label><input name="hidePlusMenu" type="checkbox" ${get("hidePlusMenu", false) ? "checked" : ""}> Скрыть «Подписка Plus» в меню профиля</label></div><div class="dtf-vm-section"><h3>Интерфейс</h3><label><input name="backToTop" type="checkbox" ${get("backToTop", false) ? "checked" : ""}> Кнопка «Наверх»</label><label><input name="smallFixes" type="checkbox" ${get("smallFixes", false) ? "checked" : ""}> Улучшения интерфейса<small class="dtf-vm-hint">Добавляет темы и меняет поле комментария.</small></label></div><div class="dtf-vm-section"><h3>Комментарии</h3><label><input name="expandComments" type="checkbox" ${get("expandComments", true) ? "checked" : ""}> Раскрывать комментарии<small class="dtf-vm-hint">Автоматически раскрывает свернутый список комментариев.</small></label><label class="dtf-vm-subsetting"><input name="expandAllBranches" type="checkbox" ${get("expandAllBranches", false) ? "checked" : ""}> Раскрывать ответы<small class="dtf-vm-hint">Автоматически раскрывает ответы во всех ветках. На длинных обсуждениях может замедлить страницу.</small></label><label class="dtf-vm-subsetting"><input name="skipHiddenComments" type="checkbox" ${get("skipHiddenComments", true) ? "checked" : ""}> Не раскрывать скрытые комментарии</label><label><input name="showRemovedComments" type="checkbox" ${get("showRemovedComments", true) ? "checked" : ""}> Показывать удалённые комментарии</label><label class="dtf-vm-subsetting"><input name="showCommentEdits" type="checkbox" ${get("showCommentEdits", true) ? "checked" : ""}> Показывать историю изменений</label><label class="dtf-vm-subsetting"><input name="showHiddenComments" type="checkbox" ${get("showHiddenComments", true) ? "checked" : ""}> Показывать комментарии, скрытые модерацией</label><label><input name="hideCommentMedia" type="checkbox" ${get("hideCommentMedia", false) ? "checked" : ""}> Скрывать вложения</label><label class="dtf-vm-subsetting"><input name="hideCommentGifs" type="checkbox" ${get("hideCommentGifs", false) ? "checked" : ""}> Скрывать GIF</label><label class="dtf-vm-subsetting"><input name="hideCommentImages" type="checkbox" ${get("hideCommentImages", false) ? "checked" : ""}> Скрывать изображения</label><label class="dtf-vm-subsetting"><input name="hideCommentVideos" type="checkbox" ${get("hideCommentVideos", false) ? "checked" : ""}> Скрывать видео</label><label class="dtf-vm-subsetting"><input name="showMediaRestore" type="checkbox" ${get("showMediaRestore", true) ? "checked" : ""}> Кнопка «Показать»</label><label><input name="showNoCommentIcon" type="checkbox" ${get("showNoCommentIcon", true) ? "checked" : ""}> Показывать, почему нельзя комментировать</label><label><input name="enableCommentQuote" type="checkbox" ${get("enableCommentQuote", true) ? "checked" : ""}> Добавлять цитату в комментарий</label><label class="dtf-vm-subsetting"><input name="quoteMoveTo" type="checkbox" ${get("quoteMoveTo", false) ? "checked" : ""}> Кнопка перехода к полю комментария</label></div><div class="dtf-vm-section"><h3>Правая панель</h3><label><input name="hideRightSidebar" type="checkbox" ${get("hideRightSidebar", false) ? "checked" : ""}> Скрыть «Популярные комментарии»</label><label class="dtf-vm-dependent"><input name="livePanel" type="checkbox" ${get("livePanel", false) ? "checked" : ""}> Live-панель<small class="dtf-vm-hint">Показывает ленту с последними комментариями.</small></label></div></div><div class="dtf-vm-settings-column"><div class="dtf-vm-section"><h3>Темы</h3><label><input name="topicSearchEnabled" type="checkbox" ${get("topicSearchEnabled", false) ? "checked" : ""}> Поиск по темам</label><label><input name="onlySubscribedTopics" type="checkbox" ${get("onlySubscribedTopics", false) ? "checked" : ""}> Показывать только темы из моих подписок</label><label>Тем до «Показать все»: <output>${topicLimit}</output><input name="topicLimit" type="range" min="5" max="${topicLimitMax}" step="1" value="${topicLimit}"></label><label><input name="sortTopics" type="checkbox" ${get("sortTopics", false) ? "checked" : ""}> Сортировать темы: EN, затем RU</label><label><input name="reorderTopics" type="checkbox" ${get("reorderTopics", false) ? "checked" : ""}> Менять порядок тем<small class="dtf-vm-hint">Перетаскивайте темы в списке слева.</small></label><button class="dtf-vm-reset-topics" type="button">Сбросить сохранённый порядок</button><button class="dtf-vm-manage-hidden-topics" type="button">Показать/скрыть темы</button></div><div class="dtf-vm-section"><h3>Разное</h3><label><input name="hidePlusAds" type="checkbox" ${get("hidePlusAds", false) ? "checked" : ""}> Скрывать рекламу<small class="dtf-vm-hint">Скрывает рекламные баннеры, промо и виджеты оплаты.</small></label><label><input name="hideProSettings" type="checkbox" ${get("hideProSettings", false) ? "checked" : ""}> Скрыть «Подписка Pro» в настройках DTF</label><label><input name="plusFeatures" type="checkbox" ${get("plusFeatures", false) ? "checked" : ""}> Функции Plus<small class="dtf-vm-hint">ЛС, история GIF и скрытые комментарии. Серверные функции не гарантированы.</small></label></div></div><div class="dtf-vm-settings-column"><div class="dtf-vm-section"><h3>Левая панель</h3><label><input name="hidePopular" type="checkbox" ${get("hidePopular", false) ? "checked" : ""}> Скрыть «Популярное»</label><label><input name="hideNew" type="checkbox" ${get("hideNew", false) ? "checked" : ""}> Скрыть «Свежее»</label><label><input name="hideMy" type="checkbox" ${get("hideMy", false) ? "checked" : ""}> Скрыть «Моя лента»</label><label><input name="hideVideos" type="checkbox" ${get("hideVideos", false) ? "checked" : ""}> Скрыть «Видео»</label><label><input name="hideMessages" type="checkbox" ${get("hideMessages", false) ? "checked" : ""}> Скрыть «Сообщения»</label><label><input name="hideRating" type="checkbox" ${get("hideRating", false) ? "checked" : ""}> Скрыть «Рейтинг»</label><label><input name="hideServices" type="checkbox" ${get("hideServices", false) ? "checked" : ""}> Скрыть раздел «Сервисы»</label><label><input name="hideGames" type="checkbox" ${get("hideGames", false) ? "checked" : ""}> Скрыть раздел «Игры»</label><label><input name="hideTopics" type="checkbox" ${get("hideTopics", false) ? "checked" : ""}> Скрыть раздел «Темы»</label><label><input name="hideFooter" type="checkbox" ${get("hideFooter", false) ? "checked" : ""}> Скрыть нижний блок меню DTF</label></div></div></div></section>`;
+      overlay
+        .querySelector(".dtf-vm-manage-hashtags")
+        .insertAdjacentHTML(
+          "afterend",
+          '<button class="dtf-vm-manage-keywords" type="button">Фильтр по словам</button>',
+        );
       const columns = overlay.querySelectorAll(".dtf-vm-settings-column");
       const sections = [
         ...overlay.querySelectorAll(
@@ -3587,6 +3623,77 @@
         document.addEventListener("keydown", onHashtagManagerKeydown);
         document.body.append(manager);
         manager.querySelector(".dtf-vm-close").focus();
+      };
+      overlay.querySelector(".dtf-vm-manage-keywords").onclick = () => {
+        const manager = document.createElement("div");
+        manager.className = "dtf-vm-overlay dtf-vm-keyword-manager-overlay";
+        manager.innerHTML =
+          '<section class="dtf-vm-dialog" role="dialog" aria-modal="true" aria-labelledby="dtf-vm-keyword-manager-title"><button class="dtf-vm-close" aria-label="Закрыть">×</button><h2 id="dtf-vm-keyword-manager-title">Фильтр по словам</h2><form class="dtf-vm-keyword-form"><input class="dtf-vm-keyword-input" type="text" placeholder="Слово или фраза" aria-label="Слово или фраза"><button class="dtf-vm-reset-topics" type="submit">Добавить</button></form><p class="dtf-vm-hashtag-status" role="status" aria-live="polite"></p><ul class="dtf-vm-keyword-manager-list"></ul></section>';
+        const input = manager.querySelector(".dtf-vm-keyword-input");
+        const list = manager.querySelector(".dtf-vm-keyword-manager-list");
+        const status = manager.querySelector(".dtf-vm-hashtag-status");
+        const renderKeywords = () => {
+          const keywords = feedKeywords();
+          list.replaceChildren();
+          status.textContent = keywords.length
+            ? `Слов в фильтре: ${keywords.length}`
+            : "Список пуст";
+          for (const keyword of keywords) {
+            const row = document.createElement("li");
+            const name = document.createElement("span");
+            name.textContent = keyword;
+            const remove = document.createElement("button");
+            remove.className = "dtf-vm-reset-topics";
+            remove.type = "button";
+            remove.textContent = "Удалить";
+            remove.setAttribute("aria-label", `Удалить фильтр: ${keyword}`);
+            remove.onclick = () => {
+              set(
+                "feedKeywords",
+                feedKeywords()
+                  .filter((item) => item !== keyword)
+                  .join("\n"),
+              );
+              syncHashtagCards();
+              renderKeywords();
+            };
+            row.append(name, remove);
+            list.append(row);
+          }
+        };
+        const addKeyword = () => {
+          const keyword = input.value.trim().toLowerCase();
+          if (!keyword) return;
+          const keywords = feedKeywords();
+          if (!keywords.includes(keyword)) {
+            keywords.push(keyword);
+            set("feedKeywords", keywords.join("\n"));
+            syncHashtagCards();
+          }
+          input.value = "";
+          renderKeywords();
+          input.focus();
+        };
+        manager.querySelector(".dtf-vm-keyword-form").onsubmit = (event) => {
+          event.preventDefault();
+          addKeyword();
+        };
+        const closeKeywordManager = () => {
+          document.removeEventListener("keydown", onKeywordManagerKeydown);
+          manager.remove();
+          overlay.querySelector(".dtf-vm-manage-keywords").focus();
+        };
+        const onKeywordManagerKeydown = (event) => {
+          if (event.key === "Escape") closeKeywordManager();
+        };
+        manager.querySelector(".dtf-vm-close").onclick = closeKeywordManager;
+        manager.addEventListener("click", (event) => {
+          if (event.target === manager) closeKeywordManager();
+        });
+        renderKeywords();
+        document.addEventListener("keydown", onKeywordManagerKeydown);
+        document.body.append(manager);
+        input.focus();
       };
       document.body.append(overlay);
       updateRightPanelControls();
