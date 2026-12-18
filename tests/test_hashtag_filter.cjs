@@ -3,10 +3,11 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 
 const source = fs.readFileSync("dtf.user.js", "utf8");
-const start = source.indexOf("  const hashtagModes =");
+const start = source.indexOf("  const feedKeywords =");
 const end = source.indexOf("  const page = unsafeWindow;", start);
 assert(start > 0 && end > start);
 const values = {
+  feedKeywords: "  spoiler \nGTA VI  \n\n",
   hashtagModes: {
     игры: "include",
     кино: "include",
@@ -22,7 +23,7 @@ const context = {
   document: { querySelectorAll: () => cards },
 };
 vm.runInNewContext(
-  `${source.slice(start, end)}\nglobalThis.syncCard = syncHashtagCard; globalThis.syncCards = syncHashtagCards; globalThis.syncFeedItems = syncHashtagFeedItems;`,
+  `String.prototype.toLocaleLowerCase = function() { const value = String(this); return value === "AI" ? "aı" : value.toLowerCase(); };\n${source.slice(start, end)}\nglobalThis.syncCard = syncHashtagCard; globalThis.syncCards = syncHashtagCards; globalThis.syncFeedItems = syncHashtagFeedItems; globalThis.getKeywords = feedKeywords;`,
   context,
 );
 const card = (text, { connected = true, entry = false, links = [] } = {}) => {
@@ -34,6 +35,7 @@ const card = (text, { connected = true, entry = false, links = [] } = {}) => {
     querySelectorAll: () => links,
     classList: { toggle(name, value) { value ? classes.add(name) : classes.delete(name); } },
     hidden: () => classes.has("dtf-vm-hashtag-hidden"),
+    keywordHidden: () => classes.has("dtf-vm-keyword-hidden"),
   };
   cards.push(item);
   return item;
@@ -52,6 +54,43 @@ const apiNews = card("Карточка без тегов в DOM", {
 const apiUntagged = card("Пост без API-хэштегов", {
   links: [{ href: "https://dtf.ru/games/5346138-no-tags" }],
 });
+context.syncCards();
+assert.equal(game.hidden(), false, "keep a selected hashtag");
+assert.deepEqual([...context.getKeywords()], ["spoiler", "gta vi"], "normalize and deduplicate saved keywords");
+assert.equal(game.keywordHidden(), false, "keep posts without configured keywords");
+const matchingKeyword = card("SPOILER: GTA VI");
+const unmatchedKeyword = card("No matching terms");
+context.syncCards();
+assert.equal(matchingKeyword.keywordHidden(), true, "hide matching keywords case-insensitively");
+assert.equal(unmatchedKeyword.keywordHidden(), false, "keep posts without a keyword match");
+values.feedKeywords = "\n   \n";
+context.syncCards();
+assert.equal(game.keywordHidden(), false, "ignore blank keyword lines");
+values.feedKeywords = "AI";
+assert.deepEqual([...context.getKeywords()], ["ai"], "normalize keywords independently of locale");
+const keywordCases = [
+  ["AI", true],
+  ["ai", true],
+  ["Ai", true],
+  ["(AI), yes", true],
+  ["aibol", false],
+  ["xAI", false],
+  ["AIбот", false],
+  ["mail", false],
+];
+for (const [text, expected] of keywordCases) {
+  const item = card(text);
+  context.syncCard(item);
+  assert.equal(item.keywordHidden(), expected, `whole-word match for ${text}`);
+}
+values.feedKeywords = "C++ guide";
+const phrase = card("Read the C++ guide!");
+const embeddedPhrase = card("xC++ guidebook");
+context.syncCard(phrase);
+context.syncCard(embeddedPhrase);
+assert.equal(phrase.keywordHidden(), true, "match literal phrase at punctuation boundaries");
+assert.equal(embeddedPhrase.keywordHidden(), false, "do not match phrase inside a larger word");
+values.feedKeywords = "  spoiler \nGTA VI  \n\n";
 context.syncCards();
 assert.equal(game.hidden(), false, "keep a selected hashtag");
 assert.equal(movie.hidden(), false, "include any selected hashtag");

@@ -10,7 +10,7 @@ const script = fs.readFileSync(
 );
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dtf-chromium-"));
 const html = path.join(dir, "test.html");
-const fixture = `<!doctype html><meta charset="utf-8"><body><div class="layout"></div><a href="/settings/pro">Подписка Pro</a><div class="content" id="hashtag-keep">#games</div><div class="content" id="hashtag-other">#other</div><div class="content" id="hashtag-exclude">#games #ads</div><div class="content" id="hashtag-untagged">untagged</div><div class="content" id="hashtag-linked-news">Новость из игры <a href="https://dtf.ru/tag/новости">Новости</a></div><div class="content" id="hashtag-api-news">Карточка из ленты <a href="https://dtf.ru/games/5346137-esoteric-ebb">Пост</a></div><aside class="random-nav"><section class="random-group" id="games-section"><button aria-controls="games-links"><span>Игры</span></button><div id="games-links"><a href="/quiz">Викторина</a><a href="/terminal">Терминал</a></div></section><section class="random-group" id="footer-section"><button aria-controls="footer-links"><span>DTF</span></button><div id="footer-links"><a href="/about">О проекте</a><a href="/rules">Правила</a><a href="/ads">Реклама</a><a href="/design">Оформление</a></div></section><section class="random-group"><button class="random-heading" aria-controls="topic-links"><span>Темы</span></button><div class="random-links" id="topic-links"><a class="random-link" href="https://dtf.ru/games"><span>Игры</span></a><a class="random-link" href="https://dtf.ru/cinema"><span>Кино</span></a><a class="random-link" href="https://dtf.ru/iron"><span>Железо</span></a><a class="random-link" href="https://dtf.ru/capycomic"><span>CapyComic</span></a><a class="random-link" href="https://edu.vc.ru" target="_blank"><div><span>Обучение <svg></svg></span></div></a></div></section><section class="random-group"><button class="random-heading" data-section="services"><span>Сервисы</span></button><div class="random-links"><a class="random-link" href="/service">Сервис</a></div></section><section class="random-group" id="services-current"><button aria-controls="services-links"><span>Сервисы</span></button><div id="services-links"><a href="https://edu.vc.ru">Обучение</a><a href="/store">Маркет</a></div></section></aside><script>
+const fixture = `<!doctype html><meta charset="utf-8"><body><div class="layout"></div><a href="/settings/pro">Подписка Pro</a><div class="content" id="hashtag-keep">#games</div><div class="content" id="keyword-spoiler">SPOILER: reveal</div><div class="content" id="keyword-game">GTA VI trailer</div><div class="content" id="keyword-ai">AI news</div><div class="content" id="keyword-aibol">aibol</div><div class="content" id="hashtag-other">#other</div><div class="content" id="hashtag-exclude">#games #ads</div><div class="content" id="hashtag-untagged">untagged</div><div class="content" id="hashtag-linked-news">Новость из игры <a href="https://dtf.ru/tag/новости">Новости</a></div><div class="content" id="hashtag-api-news">Карточка из ленты <a href="https://dtf.ru/games/5346137-esoteric-ebb">Пост</a></div><aside class="random-nav"><section class="random-group" id="games-section"><button aria-controls="games-links"><span>Игры</span></button><div id="games-links"><a href="/quiz">Викторина</a><a href="/terminal">Терминал</a></div></section><section class="random-group" id="footer-section"><button aria-controls="footer-links"><span>DTF</span></button><div id="footer-links"><a href="/about">О проекте</a><a href="/rules">Правила</a><a href="/ads">Реклама</a><a href="/design">Оформление</a></div></section><section class="random-group"><button class="random-heading" aria-controls="topic-links"><span>Темы</span></button><div class="random-links" id="topic-links"><a class="random-link" href="https://dtf.ru/games"><span>Игры</span></a><a class="random-link" href="https://dtf.ru/cinema"><span>Кино</span></a><a class="random-link" href="https://dtf.ru/iron"><span>Железо</span></a><a class="random-link" href="https://dtf.ru/capycomic"><span>CapyComic</span></a><a class="random-link" href="https://edu.vc.ru" target="_blank"><div><span>Обучение <svg></svg></span></div></a></div></section><section class="random-group"><button class="random-heading" data-section="services"><span>Сервисы</span></button><div class="random-links"><a class="random-link" href="/service">Сервис</a></div></section><section class="random-group" id="services-current"><button aria-controls="services-links"><span>Сервисы</span></button><div id="services-links"><a href="https://edu.vc.ru">Обучение</a><a href="/store">Маркет</a></div></section></aside><script>
 document.body.insertAdjacentHTML('beforeend', \`
   <style>
     :root { --layout-feed-gap-y: 1px; }
@@ -24,12 +24,13 @@ document.body.insertAdjacentHTML('beforeend', \`
   </div></main>
   <div id="outside-feed" class="content-list"><div class="content-list__item"></div><div class="content-list__item"></div></div>
 \`);
-const values = new Map([['smallFixes', false], ['hashtagModes', {games:'include', ads:'exclude', новости:'exclude'}], ['hiddenTopics', [{path:'/stored-topic',name:'Saved topic'}]], ['subscribedTopics', [{href:'/games',name:'Игры'}, {href:'/hardware',name:'Железо'}, {href:'/journey',name:'Путешествия'}]]]);
+const values = new Map([['smallFixes', false], ['hashtagModes', {games:'include', ads:'exclude', новости:'exclude'}], ['feedKeywords', ' spoiler \\nSPOILER \\n'], ['hiddenTopics', [{path:'/stored-topic',name:'Saved topic'}]], ['subscribedTopics', [{href:'/games',name:'Игры'}, {href:'/hardware',name:'Железо'}, {href:'/journey',name:'Путешествия'}]]]);
 window.GM_getValue = (key, fallback) => values.has(key) ? values.get(key) : fallback;
 window.GM_setValue = (key, value) => values.set(key, value);
 window.GM_addValueChangeListener = () => 1;
 window.GM_removeValueChangeListener = () => {};
 window.GM_registerMenuCommand = (label, callback) => { window.menuCommand = callback; };
+String.prototype.toLocaleLowerCase = function() { const value = String(this); return value === 'AI' ? 'aı' : value.toLowerCase(); };
 window.hashtagRequests = [];
 const topicRequests = [];
 window.GM_xmlhttpRequest = options => {
@@ -79,6 +80,27 @@ setTimeout(async () => {
   }
   const hashtagSection = [...document.querySelectorAll('.dtf-vm-section')].find(section => section.querySelector('h3')?.textContent.trim() === 'Хэштеги');
   if (!hashtagSection?.querySelector('.dtf-vm-manage-hashtags') || document.querySelectorAll('.dtf-vm-manage-hashtags').length !== 1) return fail('dedicated hashtag settings category');
+  const manageKeywordsButton = hashtagSection.querySelector('.dtf-vm-manage-keywords');
+  if (!manageKeywordsButton || document.querySelector('#keyword-spoiler').classList.contains('dtf-vm-keyword-hidden') === false) return fail('load and apply saved keyword filter');
+  manageKeywordsButton.click();
+  const keywordManager = document.querySelector('.dtf-vm-keyword-manager-overlay');
+  const keywordInput = keywordManager?.querySelector('.dtf-vm-keyword-input');
+  const keywordForm = keywordManager?.querySelector('.dtf-vm-keyword-form');
+  const keywordRows = () => [...keywordManager.querySelectorAll('.dtf-vm-keyword-manager-list li')];
+  if (!keywordManager || keywordRows().length !== 1 || keywordRows()[0].textContent.includes('spoiler') === false) return fail('render normalized keyword list');
+  keywordInput.value = '  GTA VI  ';
+  keywordForm.dispatchEvent(new Event('submit', {bubbles:true, cancelable:true}));
+  if (keywordRows().length !== 2 || values.get('feedKeywords') !== 'spoiler\\ngta vi' || !document.querySelector('#keyword-game').classList.contains('dtf-vm-keyword-hidden')) return fail('add and apply keyword');
+  keywordInput.value = 'SPOILER';
+  keywordForm.dispatchEvent(new Event('submit', {bubbles:true, cancelable:true}));
+  if (keywordRows().length !== 2) return fail('prevent duplicate keywords ignoring case');
+  keywordInput.value = 'AI';
+  keywordForm.dispatchEvent(new Event('submit', {bubbles:true, cancelable:true}));
+  if (!document.querySelector('#keyword-ai').classList.contains('dtf-vm-keyword-hidden') || document.querySelector('#keyword-aibol').classList.contains('dtf-vm-keyword-hidden')) return fail('match whole keyword without matching embedded text');
+  keywordRows()[0].querySelector('button').click();
+  if (values.get('feedKeywords') !== 'gta vi\\nai' || document.querySelector('#keyword-spoiler').classList.contains('dtf-vm-keyword-hidden')) return fail('remove keyword and restore matching card');
+  document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true}));
+  if (document.querySelector('.dtf-vm-keyword-manager-overlay') || document.activeElement !== manageKeywordsButton) return fail('close keyword manager and restore focus');
   if (document.querySelector('#hashtag-keep').classList.contains('dtf-vm-hashtag-hidden') || !document.querySelector('#hashtag-other').classList.contains('dtf-vm-hashtag-hidden') || !document.querySelector('#hashtag-exclude').classList.contains('dtf-vm-hashtag-hidden') || document.querySelector('#hashtag-untagged').classList.contains('dtf-vm-hashtag-hidden') || !document.querySelector('#hashtag-linked-news').classList.contains('dtf-vm-hashtag-hidden')) return fail('per-tag filtering, linked hashtag, or untagged card behavior');
   if (document.querySelector('#hashtag-api-news').classList.contains('dtf-vm-hashtag-hidden')) return fail('API fixture should wait for feed metadata');
   await fetch('https://api.dtf.ru/v2.10/feed');
