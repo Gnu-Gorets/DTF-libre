@@ -33,6 +33,7 @@ const checkGeometry = () => {
   heights.push(document.documentElement.scrollHeight);
   [document.body, document.querySelector('#header'), document.querySelector('#feed-header'), posts].forEach(checkVisible);
   const rootStyle = getComputedStyle(document.documentElement);
+  if (rootStyle.overscrollBehaviorY !== 'none') throw Error('viewport must suppress vertical overscroll');
   if (rootStyle.overflowY !== 'scroll' || !rootStyle.scrollbarColor.includes('rgba(0, 0, 0, 0)')) throw Error('scrollbar must be transparent without blocking scrolling');
   if (getComputedStyle(document.querySelector('.feed-page')).position !== 'static' || getComputedStyle(document.querySelector('.content-list')).position !== 'static') throw Error('cards removed from native flow');
 };
