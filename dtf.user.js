@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DTF Libre
 // @namespace    https://dtf.ru/
-// @version      0.0.107
+// @version      0.0.108
 // @description  Customize feed, improve image loading, add topic search, comment controls, themes, and more.
 // @match        https://dtf.ru/*
 // @match        https://*.dtf.ru/*
@@ -1098,6 +1098,7 @@
   };
   const style = document.createElement("style");
   style.textContent = `
+    html { overscroll-behavior-y: none; }
     .layout:has(.view) { --layout-max-content-width: var(--dtf-feed-width) !important; --layout-max-width: var(--dtf-layout-width) !important; }
     html.dtf-vm-header-width { --layout-max-content-width: var(--dtf-feed-width) !important; --layout-max-width: var(--dtf-layout-width) !important; }
     @media (min-width: 925px) { html.dtf-vm-header-width .header__layout { position: relative; justify-content: space-between; transform: none; } html.dtf-vm-header-width .header__left > :last-child { position: absolute; left: var(--dtf-header-left, 220px); } }
